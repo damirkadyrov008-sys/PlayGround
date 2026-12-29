@@ -1,0 +1,68 @@
+
+function drawTouchControls(){
+  const y=430,r=38;
+  ctx.save();ctx.globalAlpha=.52;
+  const pads=[['L',78,y,'left'],['R',158,y,'right'],['↑',250,y,'jump']];
+  for(const [label,x,py,key] of pads){ctx.fillStyle=touch[key]?'#89aaa4':'#263846';ctx.strokeStyle='#91aaa7';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,py,r,0,Math.PI*2);ctx.fill();ctx.stroke();text(label,x,py,20,'#e8e4dc')}
+  const acts=[['N',788,y-24,'slash'],['D',870,y-24,'dash'],['C',936,y+18,'cast'],['F',850,y+48,'focus']];
+  for(const [label,x,py,key] of acts){ctx.fillStyle=touch[key]?'#89aaa4':'#263846';ctx.strokeStyle='#91aaa7';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,py,27,0,Math.PI*2);ctx.fill();ctx.stroke();text(label,x,py,15,'#e8e4dc')}
+  ctx.restore();
+}
+function titleScreen(){
+  drawBackground();ctx.save();ctx.fillStyle='rgba(5,9,16,.48)';ctx.fillRect(0,0,W,H);ctx.restore();
+  text('HOLLOWFALL',500,125,54,'#eef0e8','center','Georgia');text('THE LAST BELL',500,169,17,'#9bb4b3');
+  text('A 12-boss descent beneath the fading light',500,205,14,'#c2cbc5');
+  uiButtons=[];
+  button(370,270,260,54,'BEGIN DESCENT',()=>startStory(),'Continue at Depth '+String(stage+1).padStart(2,'0'));
+  button(370,336,260,48,'ASCENSION',()=>{if(save.unlocked<2){floatText(500,250,'Unlock by clearing two bosses','#e2c17d')}else{ascension=0;mode='ascension';stage=0;startFight(0,'ascension')}},'Endless · '+(save.bestAscension?'Best '+save.bestAscension:'Locked after 2 clears'));
+  button(370,396,260,48,'BOSS ARCHIVE',()=>{state='archive'},bosses[save.unlocked][0]);
+  panel(360,466,280,44,.58);text(`${save.clears} bosses cleared  ·  ${save.shards} shards`,500,488,12,'#9db0b0');
+}
+function archiveScreen(){
+  drawBackground();uiButtons=[];panel(92,38,816,482,.9);text('BOSS ARCHIVE',500,70,28,'#edf1e8');
+  for(let i=0;i<12;i++){let col=i%3,row=Math.floor(i/3),x=125+col*270,y=115+row*78;let unlocked=i<=save.unlocked;panel(x,y,250,60,unlocked?.72:.45);text(unlocked?bosses[i][0]:'UNDISCOVERED',x+125,y+22,13,unlocked?'#dce6df':'#65727a');text(unlocked?bosses[i][1]:'Clear the previous bell to reveal.',x+125,y+43,9,unlocked?'#9eb0b0':'#59676e')}
+  button(420,510,160,42,'BACK',()=>state='title');
+}
+function rewardScreen(){
+  drawBackground();if(boss)boss.dead=true;drawBoss();ctx.fillStyle='rgba(5,9,16,.64)';ctx.fillRect(0,0,W,H);uiButtons=[];
+  panel(280,105,440,330,.92);text('BELL SILENCED',500,145,28,'#edf1e8');text(bosses[stage][0],500,181,15,palettes[stage][1]);text(stage===11?'The final flame is extinguished.':'The next bell waits below.',500,220,12,'#b0beba');
+  text('CHOOSE A RELIC',500,268,12,'#91a9a7');
+  const choices=[
+   ['Vital Mask','Max health +1',()=>{if(!save.upgrades.includes('vital'))save.upgrades.push('vital')}],
+   ['Soul Lens','Begin battles with 30 soul',()=>{if(!save.upgrades.includes('soul'))save.upgrades.push('soul')}],
+   ['Long Nail','Nail damage +4',()=>{if(!save.upgrades.includes('edge'))save.upgrades.push('edge')}]
+  ];
+  for(let i=0;i<3;i++){let x=310+i*132;choices[i][2].fn=choices[i][2];button(x,300,118,96,choices[i][0],()=>{choices[i][2]();persist();nextAfterReward()},choices[i][1])}
+}
+function pauseScreen(){
+  drawBackground();drawCombat();ctx.fillStyle='rgba(5,8,14,.68)';ctx.fillRect(0,0,W,H);uiButtons=[];panel(350,125,300,290,.94);text('PAUSED',500,166,29,'#edf1e8');
+  button(390,215,220,48,'RESUME',()=>state='fight');button(390,275,220,48,'RESTART',()=>startFight(stage,mode));button(390,335,220,48,'QUIT TO TITLE',()=>state='title');
+}
+function gameoverScreen(){
+  drawBackground();drawCombat();ctx.fillStyle='rgba(5,8,14,.74)';ctx.fillRect(0,0,W,H);uiButtons=[];panel(330,145,340,255,.92);text('THE BELL CLAIMS YOU',500,190,25,'#edf1e8');text(`${Math.floor(runClock)}s  ·  ${runHits} hits dealt`,500,228,12,'#b2c0c0');
+  button(390,266,220,48,'TRY AGAIN',()=>startFight(stage,mode));button(390,326,220,48,'QUIT TO TITLE',()=>state='title');
+}
+function endingScreen(){
+  drawBackground();uiButtons=[];ctx.fillStyle='rgba(5,8,14,.58)';ctx.fillRect(0,0,W,H);panel(250,125,500,305,.86);text('THE LAST BELL IS SILENT',500,170,30,'#edf1e8');text('The Hollow wakes, but no longer bows.',500,215,14,'#b5c4c2');text(`All 12 bells crossed  ·  ${save.clears} clears  ·  ${save.shards} shards`,500,270,12,'#91aaa7');
+  button(390,305,220,48,'ASCENSION',()=>{ascension=0;stage=0;mode='ascension';startFight(0,'ascension')});button(390,365,220,48,'TITLE',()=>state='title');
+}
+function draw(){
+  ctx.save();let sx=shake?rand(-shake,shake):0,sy=shake?rand(-shake,shake):0;ctx.translate(sx,sy);
+  uiButtons=[];
+  if(state==='fight'||state==='pause'||state==='gameover'){drawBackground();drawCombat();}
+  else if(state==='title')titleScreen();
+  else if(state==='archive')archiveScreen();
+  else if(state==='reward')rewardScreen();
+  else if(state==='pause')pauseScreen();
+  else if(state==='gameover')gameoverScreen();
+  else if(state==='ending')endingScreen();
+  ctx.restore();
+}
+canvas.addEventListener('pointermove',e=>{let r=canvas.getBoundingClientRect();mouse.x=(e.clientX-r.left)*W/r.width;mouse.y=(e.clientY-r.top)*H/r.height});
+canvas.addEventListener('pointerdown',e=>{let r=canvas.getBoundingClientRect();let x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;e.prevent(e);mouse.x=x;mouse.y=y;for(const b of uiButtons){if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){b.fn();break}}});
+canvas.addEventListener('pointerup',()=>{touch.left=touch.right=touch.jump=touch.slash=touch.dash=touch.cast=touch.focus=false});
+canvas.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches){let r=canvas.getBoundingRect?.()||canvas.getBoundingClientRect();let x=(t.clientX-r.left)*W/r.width,y=(t.clientY-r.top)*H/r.height;if(y>410){if(x<118)touch.left=true;if(x>=118&&x<198)touch.right=true;if(x>=208&&x<292)touch.jump=true;if(x>750&&x<820)touch.slash=true;if(x>820&&x<900)touch.dash=true;if(x>900)touch.cast=true}}},{passive:false});
+canvas.addEventListener('touchend',e=>{e.preventDefault();touch.left=touch.right=false},{passive:false});
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;if(dt)update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
